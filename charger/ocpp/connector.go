@@ -232,6 +232,20 @@ func (conn *Connector) Idle() bool {
 		(conn.status.Status == core.ChargePointStatusAvailable || conn.status.Status == core.ChargePointStatusPreparing)
 }
 
+// RestartTransaction retries RemoteStartTransaction with the configured ID tag.
+func (conn *Connector) RestartTransaction() error {
+	conn.mu.Lock()
+	idTag := conn.remoteIdTag
+	waiting := conn.isWaitingForAuth()
+	conn.mu.Unlock()
+
+	if idTag == "" || !waiting {
+		return nil
+	}
+
+	return conn.RemoteStartTransactionRequest(idTag)
+}
+
 // NeedsAuthentication checks if local authentication or an initial RemoteStartTransaction is required
 func (conn *Connector) NeedsAuthentication() bool {
 	if !conn.cp.Connected() {
