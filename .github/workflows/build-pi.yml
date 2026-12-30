@@ -1,0 +1,32 @@
+name: Build evcc ARM64
+
+on:
+  workflow_dispatch: # Permet de lancer la compilation manuellement d'un clic
+
+jobs:
+  build-arm64:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Installer Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Installer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Compiler l'interface web et evcc (ARM64)
+        run: |
+          make ui
+          GOOS=linux GOARCH=arm64 make build
+
+      - name: Télécharger le binaire evcc
+        uses: actions/upload-artifact@v4
+        with:
+          name: evcc-linux-arm64
+          path: evcc
