@@ -48,6 +48,7 @@ type OCPP struct {
 	current float64
 	lp      loadpoint.API
 
+	remoteStarted time.Time  // ajout de l'instance timer
 	enableSet bool // enabled reflects a profile actually sent
 
 	stackLevelZero      bool
@@ -237,6 +238,11 @@ func (c *OCPP) Status() (api.ChargeStatus, error) {
 	// a rebooted charge point may have dropped the profile
 	reapply := c.profileSet && c.conn.BootCount() != c.profileBoots
 
+	// Huawei workarround to restart transaction
+	if status == core.ChargePointStatusPreparing {
+		c.restartTransaction()
+	}
+	
 	if c.txProfile {
 		transactionID, err := c.conn.TransactionID()
 		if err != nil {
@@ -269,6 +275,25 @@ func (c *OCPP) Status() (api.ChargeStatus, error) {
 		return api.StatusC, nil
 	default:
 		return api.StatusNone, fmt.Errorf("invalid status: %s", status)
+	}
+}
+
+// restartTransaction retries RemoteStartTransaction once a non-zero profile
+// has been requested and the charger is waiting for authorization.
+func (c *OCPP) restartTransaction() {
+	if !c.enabled || c.profileCurrent <= 0 || !c.conn.NeedsAuthentication() {
+		return
+	}
+
+	if time.Since(c.remoteStarted) < 10*time.Second {
+		return
+	}
+
+	c.remoteStarted = time.Now()
+	c.log.DEBUG.Printf("Huawei SCharger: retrying remote start")
+
+	if err := c.conn.RestartTransaction(); err != nil {
+		c.log.WARN.Printf("Huawei SCharger remote-start retry: %v", err)
 	}
 }
 
