@@ -281,7 +281,7 @@ func (c *OCPP) Status() (api.ChargeStatus, error) {
 // restartTransaction retries RemoteStartTransaction once a non-zero profile
 // has been requested and the charger is waiting for authorization.
 func (c *OCPP) restartTransaction() {
-	if !c.enabled || c.profileCurrent <= 0 || !c.conn.NeedsAuthentication() {
+	if !c.conn.NeedsAuthentication() {
 		return
 	}
 
@@ -364,6 +364,9 @@ func (c *OCPP) Enable(enable bool) error {
 	var current float64
 	if enable {
 		current = c.current
+		if c.conn.NeedsAuthentication() {
+            c.restartTransaction()
+        }
 	}
 
 	err := c.setCurrent(current)
