@@ -1,5 +1,5 @@
 template: ocpp-huawei
-deprecated: true
+# deprecated: true
 products:
   - brand: Huawei
     description:
