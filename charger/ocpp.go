@@ -235,9 +235,23 @@ func (c *OCPP) Status() (api.ChargeStatus, error) {
 	if err != nil {
 		return api.StatusNone, err
 	}
+
+	// Reset cached phases when disconnected so a 3p vehicle doesn't carry over to a 1p vehicle
+	if status == core.ChargePointStatusAvailable || status == core.ChargePointStatusUnavailable {
+		c.phases = 0
+	}
+	
 	// a rebooted charge point may have dropped the profile
 	reapply := c.profileSet && c.conn.BootCount() != c.profileBoots
 
+	// Recalculate power limit in Watts if active phases changed (e.g. 3p -> 1p detection or vehicle selection)
+	if c.cp.ChargingRateUnit == types.ChargingRateUnitWatts && c.lp != nil {
+		if active := c.lp.ActivePhases(); active > 0 && active != c.phases {
+			c.phases = active
+			reapply = true
+		}
+	}
+	
 	// Huawei workarround to restart transaction
 	if status == core.ChargePointStatusPreparing {
 		c.restartTransaction()
