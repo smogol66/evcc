@@ -249,14 +249,12 @@ func (c *OCPP) Status() (api.ChargeStatus, error) {
 		c.restartTransaction()
 	}
 	
-	if c.txProfile {
-		transactionID, err := c.conn.TransactionID()
-		if err != nil {
-			return api.StatusNone, err
-		}
-		// Transaction profiles expire even when the requested current stays unchanged.
-		reapply = reapply || transactionID != c.transactionID
+	transactionID, err := c.conn.TransactionID()
+	if err != nil {
+		return api.StatusNone, err
 	}
+	// Huawei SCharger resets its active power limit to 18kW when a new transaction starts
+	reapply = reapply || (transactionID != 0 && transactionID != c.transactionID)
 
 	if reapply {
 		// a failed update must not fail the status, it remains eligible for retry
